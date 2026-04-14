@@ -1,0 +1,30 @@
+{
+  "name": "android-background-vibration-fcm",
+  "version": "1.0.0",
+  "description": "Node.js + Express app that sends Firebase Cloud Messaging commands to vibrate Android phones from an admin page.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "firebase",
+    "fcm",
+    "android",
+    "vibration"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@types/node": "^22.13.11",
+    "body-parser": "^2.2.2",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "firebase-admin": "^13.8.0"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.5.17"
+  }
+}

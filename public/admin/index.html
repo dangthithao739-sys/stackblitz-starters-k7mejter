@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - Theo doi thiet bi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  header {
+    background: #1a1d2e;
+    border-bottom: 1px solid #2a2d3e;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    z-index: 1000;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 600; color: #fff; }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  #sidebar {
+    width: 340px;
+    background: #1a1d2e;
+    border-right: 1px solid #2a2d3e;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .sidebar-tabs {
+    display: flex;
+    border-bottom: 1px solid #2a2d3e;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px;
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all .2s;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; background: #1e2235; }
+
+  .tab-content { display: none; flex: 1; overflow-y: auto; padding: 12px; }
+  .tab-content.active { display: flex; flex-direction: column; gap: 10px; }
+
+  .device-card {
+    background: #252840;
+    border: 1px solid #2a2d3e;
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  .device-card:hover { border-color: #60a5fa; }
+  .device-card.selected { border-color: #60a5fa; background: #1e2e4a; }
+  .device-card .device-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+  .device-card .device-info { font-size: 0.75rem; color: #888; line-height: 1.5; }
+  .device-card .device-address { font-size: 0.75rem; color: #60a5fa; margin-top: 4px; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 600; margin-left: 6px; }
+  .badge-online { background: #14532d; color: #22c55e; }
+  .badge-offline { background: #450a0a; color: #ef4444; }
+
+  .control-section { background: #252840; border: 1px solid #2a2d3e; border-radius: 8px; padding: 14px; }
+  .control-section h3 { font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; color: #bbb; }
+
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 0.75rem; color: #888; margin-bottom: 4px; }
+  .form-group select, .form-group input, .form-group textarea {
+    width: 100%;
+    background: #1a1d2e;
+    border: 1px solid #2a2d3e;
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: #e0e0e0;
+    font-size: 0.8rem;
+    outline: none;
+  }
+  .form-group select:focus, .form-group input:focus { border-color: #60a5fa; }
+
+  .btn {
+    width: 100%;
+    padding: 9px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: opacity .2s;
+  }
+  .btn:hover { opacity: .85; }
+  .btn-vibrate { background: #2563eb; color: #fff; }
+  .btn-danger { background: #dc2626; color: #fff; }
+  .btn-success { background: #16a34a; color: #fff; }
+  .btn-warning { background: #d97706; color: #fff; }
+
+  .btn-group { display: flex; gap: 8px; }
+  .btn-group .btn { flex: 1; }
+
+  .log-box {
+    background: #111320;
+    border: 1px solid #2a2d3e;
+    border-radius: 6px;
+    padding: 10px;
+    height: 180px;
+    overflow-y: auto;
+    font-size: 0.72rem;
+    font-family: monospace;
+    color: #aaa;
+  }
+  .log-entry { padding: 2px 0; border-bottom: 1px solid #1a1d2e; }
+  .log-entry.success { color: #22c55e; }
+  .log-entry.error { color: #ef4444; }
+  .log-entry.info { color: #60a5fa; }
+
+  #map { flex: 1; }
+
+  .map-overlay {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .map-btn {
+    background: #1a1d2e;
+    border: 1px solid #2a2d3e;
+    color: #e0e0e0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: background .2s;
+    white-space: nowrap;
+  }
+  .map-btn:hover { background: #252840; }
+  .map-btn.active { background: #1e3a5f; border-color: #60a5fa; color: #60a5fa; }
+
+  .map-container { position: relative; flex: 1; display: flex; }
+
+  .device-count { margin-left: auto; font-size: 0.8rem; color: #888; }
+
+  .no-devices { text-align: center; color: #555; padding: 30px 0; font-size: 0.85rem; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2d3e; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="status-dot" id="statusDot"></div>
+  <h1>Admin - Theo doi thiet bi Android</h1>
+  <span class="device-count" id="deviceCount">0 thiet bi</span>
+</header>
+
+<div class="main">
+  <div id="sidebar">
+    <div class="sidebar-tabs">
+      <button class="tab-btn active" onclick="showTab('devices')">Thiet bi</button>
+      <button class="tab-btn" onclick="showTab('control')">Dieu khien</button>
+      <button class="tab-btn" onclick="showTab('logs')">Nhat ky</button>
+    </div>
+
+    <div class="tab-content active" id="tab-devices">
+      <div id="deviceList"><div class="no-devices">Chua co thiet bi nao ket noi</div></div>
+    </div>
+
+    <div class="tab-content" id="tab-control">
+      <div class="control-section">
+        <h3>Rung thiet bi</h3>
+        <div class="form-group">
+          <label>Chon thiet bi</label>
+          <select id="vibrateTarget">
+            <option value="all">Tat ca thiet bi</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Thoi gian rung (ms)</label>
+          <input type="number" id="vibrateDuration" value="1000" min="100" max="10000"/>
+        </div>
+        <div class="form-group">
+          <label>Tin nhan (tuy chon)</label>
+          <input type="text" id="vibrateMessage" placeholder="Noi dung thong bao..."/>
+        </div>
+        <button class="btn btn-vibrate" onclick="sendVibrate()">Gui lenh rung</button>
+      </div>
+
+      <div class="control-section">
+        <h3>Lenh nhanh</h3>
+        <div class="btn-group" style="margin-bottom:8px">
+          <button class="btn btn-warning" onclick="sendQuickVibrate(500)">Rung ngan</button>
+          <button class="btn btn-warning" onclick="sendQuickVibrate(2000)">Rung vua</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-danger" onclick="sendQuickVibrate(5000)">Rung dai</button>
+          <button class="btn btn-success" onclick="requestLocation()">Cap nhat vi tri</button>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <h3>Yeu cau GPS</h3>
+        <div class="form-group">
+          <label>Thiet bi</label>
+          <select id="gpsTarget">
+            <option value="all">Tat ca</option>
+          </select>
+        </div>
+        <button class="btn btn-success" onclick="requestGPS()">Yeu cau cap nhat GPS</button>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-logs">
+      <div class="control-section" style="flex:1">
+        <h3>Nhat ky hoat dong</h3>
+        <div class="log-box" id="logBox"></div>
+        <button class="btn" style="background:#252840;margin-top:8px" onclick="clearLogs()">Xoa nhat ky</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="map-container">
+    <div id="map"></div>
+    <div class="map-overlay">
+      <button class="map-btn" id="btnFollow" onclick="toggleFollow()">Theo doi</button>
+      <button class="map-btn" id="btnSatellite" onclick="toggleSatellite()">Ve tinh</button>
+      <button class="map-btn" onclick="fitAllMarkers()">Xem tat ca</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let map, tileLayer, satelliteLayer, streetLayer;
+let markers = {};
+let devices = {};
+let selectedDevice = null;
+let followMode = false;
+let satelliteMode = false;
+let refreshInterval;
+
+function initMap() {
+  map = L.map('map', { zoomControl: true }).setView([16.047079, 108.206230], 6);
+
+  streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: 'OpenStreetMap',
+    maxZoom: 19,
+  });
+
+  satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Esri',
+    maxZoom: 19,
+  });
+
+  streetLayer.addTo(map);
+}
+
+function toggleSatellite() {
+  satelliteMode = !satelliteMode;
+  const btn = document.getElementById('btnSatellite');
+  if (satelliteMode) {
+    map.removeLayer(streetLayer);
+    satelliteLayer.addTo(map);
+    btn.classList.add('active');
+  } else {
+    map.removeLayer(satelliteLayer);
+    streetLayer.addTo(map);
+    btn.classList.remove('active');
+  }
+}
+
+function toggleFollow() {
+  followMode = !followMode;
+  const btn = document.getElementById('btnFollow');
+  btn.classList.toggle('active', followMode);
+  addLog(followMode ? 'Bat che do theo doi' : 'Tat che do theo doi', 'info');
+}
+
+function fitAllMarkers() {
+  const latlngs = Object.values(markers).map(m => m.getLatLng());
+  if (latlngs.length === 0) return;
+  if (latlngs.length === 1) {
+    map.setView(latlngs[0], 15);
+  } else {
+    map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50] });
+  }
+}
+
+function getDeviceColor(index) {
+  const colors = ['#60a5fa','#f472b6','#34d399','#fb923c','#a78bfa','#facc15'];
+  return colors[index % colors.length];
+}
+
+function createMarkerIcon(color, label) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      background:${color};
+      width:32px;height:32px;border-radius:50% 50% 50% 0;
+      transform:rotate(-45deg);
+      border:3px solid #fff;
+      box-shadow:0 2px 8px rgba(0,0,0,.5);
+      display:flex;align-items:center;justify-content:center;
+    ">
+      <span style="transform:rotate(45deg);font-size:10px;font-weight:700;color:#fff">${label}</span>
+    </div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 32],
+    popupAnchor: [0, -36],
+  });
+}
+
+function updateDeviceOnMap(deviceId, loc, index) {
+  const color = getDeviceColor(index);
+  const label = String(index + 1);
+  const latlng = [loc.latitude, loc.longitude];
+
+  if (markers[deviceId]) {
+    markers[deviceId].setLatLng(latlng);
+  } else {
+    markers[deviceId] = L.marker(latlng, { icon: createMarkerIcon(color, label) });
+    markers[deviceId].addTo(map);
+  }
+
+  const acc = loc.accuracy ? `${loc.accuracy.toFixed(0)}m` : 'N/A';
+  const spd = loc.speed ? `${(loc.speed * 3.6).toFixed(1)} km/h` : 'Dung';
+  const alt = loc.altitude ? `${loc.altitude.toFixed(0)}m` : 'N/A';
+  const time = loc.timestamp ? new Date(loc.timestamp).toLocaleTimeString('vi-VN') : 'N/A';
+
+  markers[deviceId].bindPopup(`
+    <div style="min-width:200px;font-family:sans-serif">
+      <b style="color:#1a1d2e">${deviceId}</b><br>
+      <hr style="margin:4px 0">
+      <small>
+        Lat: ${loc.latitude.toFixed(6)}<br>
+        Lng: ${loc.longitude.toFixed(6)}<br>
+        Do chinh xac: ${acc}<br>
+        Van toc: ${spd}<br>
+        Do cao: ${alt}<br>
+        Cap nhat: ${time}
+      </small>
+      ${loc.address ? `<hr style="margin:4px 0"><small style="color:#2563eb">${loc.address}</small>` : ''}
+      <hr style="margin:4px 0">
+      <a href="https://maps.google.com/?q=${loc.latitude},${loc.longitude}" target="_blank" style="color:#2563eb;font-size:12px">Mo Google Maps</a>
+    </div>
+  `);
+
+  if (followMode && deviceId === (selectedDevice || Object.keys(devices)[0])) {
+    map.setView(latlng, map.getZoom() < 14 ? 15 : map.getZoom());
+  }
+}
+
+function renderDeviceList() {
+  const list = document.getElementById('deviceList');
+  const vibrateTarget = document.getElementById('vibrateTarget');
+  const gpsTarget = document.getElementById('gpsTarget');
+
+  const ids = Object.keys(devices);
+  document.getElementById('deviceCount').textContent = `${ids.length} thiet bi`;
+
+  if (ids.length === 0) {
+    list.innerHTML = '<div class="no-devices">Chua co thiet bi nao ket noi</div>';
+    return;
+  }
+
+  const prevVibrateVal = vibrateTarget.value;
+  const prevGpsVal = gpsTarget.value;
+
+  vibrateTarget.innerHTML = '<option value="all">Tat ca thiet bi</option>';
+  gpsTarget.innerHTML = '<option value="all">Tat ca</option>';
+
+  list.innerHTML = '';
+  ids.forEach((id, index) => {
+    const d = devices[id];
+    const loc = d.location;
+    const color = getDeviceColor(index);
+    const now = Date.now();
+    const lastSeen = loc ? new Date(loc.timestamp).getTime() : 0;
+    const online = (now - lastSeen) < 60000;
+    const badge = online
+      ? '<span class="badge badge-online">ONLINE</span>'
+      : '<span class="badge badge-offline">OFFLINE</span>';
+
+    const card = document.createElement('div');
+    card.className = `device-card${selectedDevice === id ? ' selected' : ''}`;
+    card.innerHTML = `
+      <div class="device-name" style="color:${color}">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:6px"></span>
+        ${id} ${badge}
+      </div>
+      <div class="device-info">
+        ${loc ? `${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}` : 'Chua co vi tri'}
+        ${loc && loc.speed ? ` · ${(loc.speed*3.6).toFixed(1)} km/h` : ''}
+        ${loc && loc.accuracy ? ` · ±${loc.accuracy.toFixed(0)}m` : ''}
+      </div>
+      ${loc && loc.address ? `<div class="device-address">${loc.address}</div>` : ''}
+    `;
+    card.onclick = () => {
+      selectedDevice = id;
+      renderDeviceList();
+      if (loc) map.setView([loc.latitude, loc.longitude], 16);
+      if (markers[id]) markers[id].openPopup();
+    };
+    list.appendChild(card);
+
+    const opt1 = document.createElement('option');
+    opt1.value = id; opt1.textContent = id;
+    vibrateTarget.appendChild(opt1);
+
+    const opt2 = document.createElement('option');
+    opt2.value = id; opt2.textContent = id;
+    gpsTarget.appendChild(opt2);
+  });
+
+  if (prevVibrateVal && prevVibrateVal !== 'all') {
+    for (let o of vibrateTarget.options) if (o.value === prevVibrateVal) { vibrateTarget.value = prevVibrateVal; break; }
+  }
+  if (prevGpsVal && prevGpsVal !== 'all') {
+    for (let o of gpsTarget.options) if (o.value === prevGpsVal) { gpsTarget.value = prevGpsVal; break; }
+  }
+}
+
+async function fetchDevices() {
+  try {
+    const res = await fetch('/api/devices');
+    const list = await res.json();
+    list.forEach((d, i) => {
+      devices[d.deviceId] = d;
+      if (d.location) updateDeviceOnMap(d.deviceId, d.location, i);
+    });
+    renderDeviceList();
+  } catch (e) {
+    addLog('Loi lay danh sach thiet bi: ' + e.message, 'error');
+  }
+}
+
+async function fetchLocations() {
+  try {
+    const res = await fetch('/api/locations');
+    const locs = await res.json();
+    let idx = 0;
+    for (const [deviceId, loc] of Object.entries(locs)) {
+      if (devices[deviceId]) {
+        devices[deviceId].location = loc;
+      } else {
+        devices[deviceId] = { deviceId, location: loc };
+      }
+      updateDeviceOnMap(deviceId, loc, idx++);
+    }
+    renderDeviceList();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function sendVibrate() {
+  const deviceId = document.getElementById('vibrateTarget').value;
+  const duration = parseInt(document.getElementById('vibrateDuration').value) || 1000;
+  const message = document.getElementById('vibrateMessage').value;
+
+  try {
+    addLog(`Gui rung ${duration}ms den ${deviceId}...`, 'info');
+    const res = await fetch('/api/vibrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, duration, message }),
+    });
+    const data = await res.json();
+    if (data.results) {
+      data.results.forEach(r => {
+        addLog(`${r.deviceId}: ${r.success ? 'Thanh cong' : 'That bai - ' + r.error}`, r.success ? 'success' : 'error');
+      });
+    } else if (data.error) {
+      addLog('Loi: ' + data.error, 'error');
+    }
+  } catch (e) {
+    addLog('Loi gui lenh rung: ' + e.message, 'error');
+  }
+}
+
+async function sendQuickVibrate(duration) {
+  const deviceId = document.getElementById('vibrateTarget').value;
+  try {
+    const res = await fetch('/api/vibrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, duration }),
+    });
+    const data = await res.json();
+    if (data.results) {
+      data.results.forEach(r => {
+        addLog(`Rung ${duration}ms - ${r.deviceId}: ${r.success ? 'OK' : r.error}`, r.success ? 'success' : 'error');
+      });
+    } else if (data.error) {
+      addLog('Loi: ' + data.error, 'error');
+    }
+  } catch (e) {
+    addLog('Loi: ' + e.message, 'error');
+  }
+}
+
+async function requestLocation() {
+  addLog('Yeu cau cap nhat vi tri tat ca thiet bi...', 'info');
+  await fetchLocations();
+  addLog('Da cap nhat vi tri', 'success');
+}
+
+async function requestGPS() {
+  const deviceId = document.getElementById('gpsTarget').value;
+  try {
+    const res = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, command: 'REQUEST_GPS' }),
+    });
+    const data = await res.json();
+    if (data.results) {
+      data.results.forEach(r => {
+        addLog(`GPS request - ${r.deviceId}: ${r.success ? 'OK' : r.error}`, r.success ? 'success' : 'error');
+      });
+    } else if (data.error) {
+      addLog('Loi: ' + data.error, 'error');
+    }
+  } catch (e) {
+    addLog('Loi: ' + e.message, 'error');
+  }
+}
+
+function addLog(msg, type = '') {
+  const box = document.getElementById('logBox');
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${type}`;
+  const time = new Date().toLocaleTimeString('vi-VN');
+  entry.textContent = `[${time}] ${msg}`;
+  box.appendChild(entry);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLogs() {
+  document.getElementById('logBox').innerHTML = '';
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['devices','control','logs'][i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach((c, i) => {
+    c.classList.toggle('active', ['tab-devices','tab-control','tab-logs'][i] === `tab-${name}`);
+  });
+}
+
+initMap();
+fetchDevices();
+addLog('He thong khoi dong', 'info');
+
+refreshInterval = setInterval(() => {
+  fetchLocations();
+}, 5000);
+</script>
+</body>
+</html>

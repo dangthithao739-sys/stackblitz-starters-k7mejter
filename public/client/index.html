@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Client - Thiet bi Android</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 24px;
+    padding-top: 10px;
+  }
+  .header h1 { font-size: 1.3rem; color: #fff; margin-bottom: 6px; }
+  .header p { color: #666; font-size: 0.85rem; }
+
+  .card {
+    background: #1a1d2e;
+    border: 1px solid #2a2d3e;
+    border-radius: 12px;
+    padding: 18px;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 16px;
+  }
+  .card h3 { font-size: 0.9rem; color: #bbb; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+  .status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .status-indicator.connected { background: #14532d33; border: 1px solid #22c55e44; }
+  .status-indicator.disconnected { background: #450a0a33; border: 1px solid #ef444444; }
+  .status-indicator.connecting { background: #92400e33; border: 1px solid #f59e0b44; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot.green { background: #22c55e; animation: pulse 2s infinite; }
+  .dot.red { background: #ef4444; }
+  .dot.yellow { background: #f59e0b; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+  .status-text { font-size: 0.85rem; }
+
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 0.75rem; color: #888; margin-bottom: 5px; }
+  .form-group input {
+    width: 100%;
+    background: #111320;
+    border: 1px solid #2a2d3e;
+    border-radius: 6px;
+    padding: 9px 12px;
+    color: #e0e0e0;
+    font-size: 0.85rem;
+    outline: none;
+  }
+  .form-group input:focus { border-color: #60a5fa; }
+
+  .btn {
+    width: 100%;
+    padding: 11px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: opacity .2s, transform .1s;
+  }
+  .btn:hover { opacity: .85; }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: #2563eb; color: #fff; }
+  .btn-danger { background: #dc2626; color: #fff; }
+  .btn-secondary { background: #374151; color: #e0e0e0; }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .info-item {
+    background: #111320;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .info-item .label { font-size: 0.7rem; color: #666; margin-bottom: 3px; }
+  .info-item .value { font-size: 0.85rem; font-weight: 600; color: #e0e0e0; word-break: break-all; }
+
+  .address-box {
+    background: #111320;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: #60a5fa;
+    line-height: 1.5;
+    min-height: 40px;
+    margin-top: 10px;
+  }
+
+  .vibration-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 8px;
+    background: #111320;
+    margin-bottom: 12px;
+  }
+  .vibration-icon {
+    font-size: 2rem;
+    transition: transform .1s;
+  }
+  .vibrating .vibration-icon { animation: shake .1s infinite; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-3px)}
+    75%{transform:translateX(3px)}
+  }
+
+  .log-box {
+    background: #111320;
+    border-radius: 6px;
+    padding: 10px;
+    height: 140px;
+    overflow-y: auto;
+    font-size: 0.72rem;
+    font-family: monospace;
+    color: #888;
+  }
+  .log-entry.success { color: #22c55e; }
+  .log-entry.error { color: #ef4444; }
+  .log-entry.info { color: #60a5fa; }
+
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-thumb { background: #2a2d3e; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Client Android</h1>
+  <p>Ket noi va gui vi tri GPS</p>
+</div>
+
+<div class="card">
+  <h3>Trang thai ket noi</h3>
+  <div class="status-indicator disconnected" id="statusBox">
+    <div class="dot red" id="statusDot"></div>
+    <div class="status-text" id="statusText">Chua ket noi</div>
+  </div>
+
+  <div class="form-group">
+    <label>ID Thiet bi</label>
+    <input type="text" id="deviceId" placeholder="Nhap ID thiet bi..."/>
+  </div>
+  <div class="form-group">
+    <label>Token FCM (tuy chon)</label>
+    <input type="text" id="fcmToken" placeholder="Firebase Cloud Messaging token..."/>
+  </div>
+  <button class="btn btn-primary" id="connectBtn" onclick="toggleConnect()">Ket noi</button>
+</div>
+
+<div class="card">
+  <h3>Vi tri GPS</h3>
+  <div class="info-grid" id="gpsGrid">
+    <div class="info-item"><div class="label">Vi do</div><div class="value" id="gpsLat">--</div></div>
+    <div class="info-item"><div class="label">Kinh do</div><div class="value" id="gpsLng">--</div></div>
+    <div class="info-item"><div class="label">Do chinh xac</div><div class="value" id="gpsAcc">--</div></div>
+    <div class="info-item"><div class="label">Van toc</div><div class="value" id="gpsSpd">--</div></div>
+    <div class="info-item"><div class="label">Do cao</div><div class="value" id="gpsAlt">--</div></div>
+    <div class="info-item"><div class="label">Cap nhat</div><div class="value" id="gpsTime">--</div></div>
+  </div>
+  <div class="address-box" id="gpsAddress">Chua co dia chi</div>
+</div>
+
+<div class="card">
+  <h3>Rung</h3>
+  <div class="vibration-indicator" id="vibIndicator">
+    <div class="vibration-icon">📳</div>
+    <span id="vibStatus">San sang</span>
+  </div>
+  <button class="btn btn-danger" onclick="testVibrate()">Thu rung (1 giay)</button>
+</div>
+
+<div class="card">
+  <h3>Nhat ky</h3>
+  <div class="log-box" id="logBox"></div>
+</div>
+
+<script>
+const SEND_INTERVAL = 10000;
+let connected = false;
+let geoWatchId = null;
+let sendTimer = null;
+let currentLocation = null;
+let deviceId = '';
+let vibrating = false;
+
+function generateDeviceId() {
+  return 'device_' + Math.random().toString(36).substr(2, 8);
+}
+
+function loadSettings() {
+  const saved = localStorage.getItem('deviceId');
+  if (saved) document.getElementById('deviceId').value = saved;
+  else document.getElementById('deviceId').value = generateDeviceId();
+
+  const token = localStorage.getItem('fcmToken');
+  if (token) document.getElementById('fcmToken').value = token;
+}
+
+function setStatus(state, text) {
+  const box = document.getElementById('statusBox');
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+
+  box.className = 'status-indicator ' + state;
+  txt.textContent = text;
+
+  if (state === 'connected') {
+    dot.className = 'dot green';
+  } else if (state === 'connecting') {
+    dot.className = 'dot yellow';
+  } else {
+    dot.className = 'dot red';
+  }
+}
+
+async function toggleConnect() {
+  if (connected) {
+    disconnect();
+  } else {
+    await connect();
+  }
+}
+
+async function connect() {
+  deviceId = document.getElementById('deviceId').value.trim();
+  if (!deviceId) {
+    addLog('Vui long nhap ID thiet bi', 'error');
+    return;
+  }
+
+  const fcmToken = document.getElementById('fcmToken').value.trim();
+  localStorage.setItem('deviceId', deviceId);
+  if (fcmToken) localStorage.setItem('fcmToken', fcmToken);
+
+  setStatus('connecting', 'Dang ket noi...');
+  document.getElementById('connectBtn').textContent = 'Huy';
+
+  try {
+    const body = { deviceId, deviceInfo: getDeviceInfo() };
+    if (fcmToken) body.token = fcmToken;
+
+    const res = await fetch('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    connected = true;
+    setStatus('connected', 'Da ket noi: ' + deviceId);
+    document.getElementById('connectBtn').textContent = 'Ngat ket noi';
+    document.getElementById('connectBtn').className = 'btn btn-secondary';
+    addLog('Da dang ky thiet bi: ' + deviceId, 'success');
+
+    startGPS();
+  } catch (e) {
+    setStatus('disconnected', 'Loi ket noi');
+    document.getElementById('connectBtn').textContent = 'Ket noi';
+    document.getElementById('connectBtn').className = 'btn btn-primary';
+    addLog('Loi dang ky: ' + e.message, 'error');
+  }
+}
+
+function disconnect() {
+  connected = false;
+  stopGPS();
+  setStatus('disconnected', 'Da ngat ket noi');
+  document.getElementById('connectBtn').textContent = 'Ket noi';
+  document.getElementById('connectBtn').className = 'btn btn-primary';
+  addLog('Da ngat ket noi', 'info');
+}
+
+function startGPS() {
+  if (!navigator.geolocation) {
+    addLog('Trinh duyet khong ho tro GPS', 'error');
+    return;
+  }
+
+  geoWatchId = navigator.geolocation.watchPosition(
+    onLocationUpdate,
+    onLocationError,
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+  );
+
+  sendTimer = setInterval(sendLocation, SEND_INTERVAL);
+  addLog('Da bat dau theo doi GPS', 'info');
+}
+
+function stopGPS() {
+  if (geoWatchId !== null) {
+    navigator.geolocation.clearWatch(geoWatchId);
+    geoWatchId = null;
+  }
+  if (sendTimer) {
+    clearInterval(sendTimer);
+    sendTimer = null;
+  }
+}
+
+function onLocationUpdate(pos) {
+  const { latitude, longitude, accuracy, altitude, heading, speed } = pos.coords;
+  currentLocation = { latitude, longitude, accuracy, altitude, heading, speed };
+
+  document.getElementById('gpsLat').textContent = latitude.toFixed(6);
+  document.getElementById('gpsLng').textContent = longitude.toFixed(6);
+  document.getElementById('gpsAcc').textContent = accuracy ? accuracy.toFixed(0) + 'm' : '--';
+  document.getElementById('gpsSpd').textContent = speed ? (speed * 3.6).toFixed(1) + ' km/h' : 'Dung';
+  document.getElementById('gpsAlt').textContent = altitude ? altitude.toFixed(0) + 'm' : '--';
+  document.getElementById('gpsTime').textContent = new Date().toLocaleTimeString('vi-VN');
+
+  sendLocation();
+}
+
+function onLocationError(err) {
+  addLog('Loi GPS: ' + err.message, 'error');
+}
+
+async function sendLocation() {
+  if (!connected || !currentLocation) return;
+
+  try {
+    const res = await fetch('/api/locations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId,
+        ...currentLocation,
+        timestamp: new Date().toISOString(),
+        deviceInfo: getDeviceInfo(),
+      }),
+    });
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    const data = await res.json();
+    if (data.address) {
+      document.getElementById('gpsAddress').textContent = data.address;
+    }
+  } catch (e) {
+    addLog('Loi gui vi tri: ' + e.message, 'error');
+  }
+}
+
+function getDeviceInfo() {
+  return {
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    language: navigator.language,
+    screenWidth: screen.width,
+    screenHeight: screen.height,
+  };
+}
+
+function triggerVibrate(duration) {
+  if (navigator.vibrate) {
+    navigator.vibrate(duration);
+  }
+  vibrating = true;
+  const indicator = document.getElementById('vibIndicator');
+  const status = document.getElementById('vibStatus');
+  indicator.classList.add('vibrating');
+  status.textContent = 'Dang rung (' + duration + 'ms)...';
+  setTimeout(() => {
+    vibrating = false;
+    indicator.classList.remove('vibrating');
+    status.textContent = 'San sang';
+  }, duration);
+}
+
+function testVibrate() {
+  triggerVibrate(1000);
+  addLog('Thu rung 1000ms', 'info');
+}
+
+function addLog(msg, type = '') {
+  const box = document.getElementById('logBox');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + type;
+  const time = new Date().toLocaleTimeString('vi-VN');
+  entry.textContent = `[${time}] ${msg}`;
+  box.appendChild(entry);
+  box.scrollTop = box.scrollHeight;
+}
+
+loadSettings();
+addLog('Ung dung khoi dong', 'info');
+</script>
+</body>
+</html>
